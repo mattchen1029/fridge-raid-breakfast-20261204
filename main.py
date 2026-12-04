@@ -49,8 +49,33 @@ def output_dir() -> Path:
     return Path.cwd()
 
 
+def validate_entry(text: str) -> None:
+    """Check the entry against the competition gate before writing it.
+
+    The gate rejects entries over 1000 characters and the recipe must
+    still read as a recipe: a title line up front, an Ingredients list,
+    numbered Method steps and a closing Tip. Catching a bad entry here
+    (rather than after the grader runs) means a broken build fails loudly
+    in our own run instead of silently scoring zero.
+    """
+    problems = []
+    if not 1 <= len(text) <= 1000:
+        problems.append(f"length {len(text)} outside the 1-1000 character gate")
+    first_line = text.splitlines()[0] if text.splitlines() else ""
+    if not first_line.strip():
+        problems.append("missing title line")
+    for section in ("Ingredients", "Method", "Tip:"):
+        if section not in text:
+            problems.append(f"missing required section: {section}")
+    if problems:
+        raise ValueError("entry validation failed: " + "; ".join(problems))
+
+
 def main() -> int:
     print("fridge-raid-breakfast: writing entry.txt")
+    validate_entry(RECIPE)
+    print("fridge-raid-breakfast: entry validated "
+          f"({len(RECIPE)} chars, all required sections present)")
     target = output_dir() / "entry.txt"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(RECIPE, encoding="utf-8")
